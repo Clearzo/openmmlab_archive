@@ -76,18 +76,79 @@ PASTIS_PALETTE = [
 ]
 
 
+# def _prepare_dates(date_dict, reference_date: datetime):
+#     """Convert date strings/JSON to relative day indices."""
+#     if isinstance(date_dict, str):
+#         date_dict = json.loads(date_dict)
+#     days = []
+#     for d in date_dict:
+#         if isinstance(d, str):
+#             d_int = int(d)
+#         else:
+#             d_int = int(d)
+#         d_date = datetime(d_int // 10000, (d_int // 100) % 100, d_int % 100)
+#         days.append((d_date - reference_date).days)
+#     return torch.tensor(days, dtype=torch.long)
+
+
 def _prepare_dates(date_dict, reference_date: datetime):
-    """Convert date strings/JSON to relative day indices."""
+    """Convert date strings/JSON/dict to relative day indices.
+
+    PASTIS-R stores acquisition dates in ``metadata.geojson`` either as a
+    JSON-encoded list ``["20190414", ...]`` or as a dict
+    ``{"0": "20190414", ...}``. Both forms are accepted.
+    """
     if isinstance(date_dict, str):
-        date_dict = json.loads(date_dict)
+        try:
+            date_dict = json.loads(date_dict)
+        except json.JSONDecodeError:
+            date_dict = ast.literal_eval(date_dict)
+
+    # GeoJSON may store the dates as a dict {index: date_str}; extract values.
+    if isinstance(date_dict, dict):
+        date_list = list(date_dict.values())
+    else:
+        date_list = list(date_dict)
+
     days = []
-    for d in date_dict:
-        if isinstance(d, str):
-            d_int = int(d)
+    for d in date_list:
+        d_str = str(d).strip()
+        if not d_str or d_str in ("0", "nan", "None"):
+            raise ValueError(
+                f"Invalid date entry {d!r} in PASTIS-R metadata. "
+                "Expected YYYYMMDD strings."
+            )
+
+        # Parse 8-digit YYYYMMDD (or 6-digit YYMMDD).
+        if len(d_str) == 8:
+            year = int(d_str[:4])
+            month = int(d_str[4:6])
+            day = int(d_str[6:])
+        elif len(d_str) == 6:
+            year = int(d_str[:2])
+            month = int(d_str[2:4])
+            day = int(d_str[4:])
+            # PASTIS-R is 2019 data; assume 21st century for 2-digit years.
+            if year < 50:
+                year += 2000
+            else:
+                year += 1900
         else:
-            d_int = int(d)
-        d_date = datetime(d_int // 10000, (d_int // 100) % 100, d_int % 100)
+            raise ValueError(
+                f"Unsupported PASTIS-R date format: {d!r}. "
+                "Expected YYYYMMDD or YYMMDD."
+            )
+
+        try:
+            d_date = datetime(year, month, day)
+        except ValueError as exc:
+            raise ValueError(
+                f"Cannot parse PASTIS-R date {d!r} as YYYY-MM-DD "
+                f"({year:04d}-{month:02d}-{day:02d})."
+            ) from exc
+
         days.append((d_date - reference_date).days)
+
     return torch.tensor(days, dtype=torch.long)
 
 
@@ -242,7 +303,8 @@ class UniverSatPASTISDataset(BaseDataset):
             self.data_root, "ANNOTATIONS", f"TARGET_{id_patch}.npy"
         )
         label = np.load(label_path)
-        if label.ndim == 3 and label.shape[0] == 1:
+        # if label.ndim == 3 and label.shape[0] == 1:
+        if label.ndim == 3:     # modified [20260714]
             label = label[0]
         output["gt_seg_map"] = torch.from_numpy(label.astype(np.int64))
 
