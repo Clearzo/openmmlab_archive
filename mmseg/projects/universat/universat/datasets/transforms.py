@@ -13,14 +13,26 @@ from mmseg.structures import SegDataSample
 def _load_array(path: str) -> np.ndarray:
     """Load a numpy array from ``path``.
 
-    Supports ``.npy`` files. Extend this helper if your modalities are stored
-    in a different format (e.g. GeoTIFF via rasterio/gdal).
+    Supports ``.npy`` files and common image formats (``.jpg``, ``.jpeg``,
+    ``.png``, ``.bmp``, ``.tif``, ``.tiff``). Images are returned as
+    ``(C, H, W)`` float32 arrays.
     """
     if path.endswith(".npy"):
         return np.load(path)
+    if path.lower().endswith((".jpg", ".jpeg", ".png", ".bmp", ".tif", ".tiff")):
+        from PIL import Image
+
+        with Image.open(path) as img:
+            rgb = img.convert("RGB")
+            arr = np.array(rgb, dtype=np.float32)
+        if arr.ndim == 2:
+            arr = arr[None, ...]
+        elif arr.ndim == 3:
+            arr = arr.transpose(2, 0, 1)
+        return arr
     raise ValueError(
         f"Unsupported modality file format for {path}. "
-        f"UniverSat transforms currently support .npy files."
+        f"UniverSat transforms currently support .npy and image files."
     )
 
 

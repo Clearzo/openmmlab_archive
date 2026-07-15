@@ -8,9 +8,13 @@ UniverSat model on PASTIS-R, following the same manifest/GeoTIFF layout as
 
 - `extract_embeddings.py` — main extraction script.
 - `common.py` — shared helpers (GeoTIFF I/O, JSON manifest, progress, affine math).
-- `extract_embeddings_pastisr.sh` — example launch script.
+- `extract_embeddings_pastisr.sh` — example launch script for PASTIS-R.
+- `extract_embeddings_potsdam.sh` — example launch script for Potsdam.
+- `extract_embeddings_dior.sh` — example launch script for DIOR.
 
 ## Usage
+
+### PASTIS-R
 
 From the MMSegmentation root (the directory containing `tools/`):
 
@@ -33,6 +37,32 @@ Or use the provided shell script:
 
 ```bash
 bash projects/universat/tools/extract_embeddings_pastisr.sh
+```
+
+### DIOR
+
+Make sure the DIOR release follows the standard layout and that the
+environment variables are set:
+
+```bash
+export PYTHONPATH=".:$PWD/projects/universat:$PYTHONPATH"
+export MM_ARCHIVE_DATA_HOME=/path/to/data
+export MM_ARCHIVE_CKPT_HOME=/path/to/checkpoints
+
+python projects/universat/tools/extract_embeddings.py \
+    projects/universat/configs/extract_embeddings_dior_universat-base.py \
+    --output-root work_dirs/universat_dior_embeddings \
+    --splits train val test \
+    --batch-size 1 \
+    --tile-size 0 \
+    --device auto \
+    --precision bf16
+```
+
+Or use the provided shell script:
+
+```bash
+bash projects/universat/tools/extract_embeddings_dior.sh
 ```
 
 For distributed extraction:
@@ -62,6 +92,10 @@ output_root/
 
 ## Notes
 
+- The DIOR pipeline is RGB-only. DIOR is a detection dataset, so
+  `UniverSatDIORDataset` converts each image's bounding boxes to a filled
+  semantic mask. The mask is saved as `label.tif` for reference but is not used
+  to train any head during extraction.
 - The PASTIS-R pipeline packs inputs as a dict `{s2, s1, s2_dates, s1_dates}`.
   The extraction script stacks and forwards this dict directly to
   `UniverSatBackbone`.

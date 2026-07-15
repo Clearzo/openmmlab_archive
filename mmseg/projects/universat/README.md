@@ -30,10 +30,15 @@ projects/universat/
 │       ├── universat_dataset.py
 │       └── transforms.py
 ├── configs/
-│   ├── base_universat_seg.py          # Generic segmentation template
-│   ├── dataset/pastisr.py             # Example PASTIS-R dataset config
-│   ├── pastisr_universat-base_seg.py  # PASTIS-R segmentation experiment
-│   └── pastisr_universat-base_lp.py   # PASTIS-R linear-probe experiment
+│   ├── base_universat_seg.py                     # Generic segmentation template
+│   ├── dataset/pastisr.py                        # Example PASTIS-R dataset config
+│   ├── dataset/potsdam.py                        # Example Potsdam dataset config
+│   ├── dataset/dior.py                           # DIOR dataset config (bbox -> mask)
+│   ├── pastisr_universat-base_seg.py             # PASTIS-R segmentation experiment
+│   ├── pastisr_universat-base_lp.py              # PASTIS-R linear-probe experiment
+│   ├── extract_embeddings_pastisr_universat-base.py  # PASTIS-R extraction config
+│   ├── extract_embeddings_potsdam_universat-base.py  # Potsdam extraction config
+│   └── extract_embeddings_dior_universat-base.py     # DIOR extraction config
 ├── pastis/                            # Standalone PASTIS-R project
 │   ├── universat_pastis/
 │   ├── configs/
@@ -126,6 +131,8 @@ python tools/test.py \
   backbone.
 - `UniverSatSegDataset` + `LoadMultimodalFromFile`/`NormalizeMultimodal`/
   `PackUniverSatInputs`: multimodal data loading for MMSeg 1.x.
+- `UniverSatDIORDataset`: DIOR detection-to-mask wrapper for embedding
+  extraction.
 
 ## Adapting to your own dataset
 
@@ -137,3 +144,20 @@ python tools/test.py \
    training split.
 4. Adjust `output_grid`, `patch_size`, and `crop_size` so they are consistent
    with your input patch layout.
+
+## DIOR embedding extraction
+
+DIOR is a detection dataset. To extract UniverSat backbone embeddings from its
+RGB images within the MMSegmentation project, use
+`configs/extract_embeddings_dior_universat-base.py` together with
+`tools/extract_embeddings.py`. `UniverSatDIORDataset` converts each image's
+bounding boxes to a filled semantic mask; the mask is saved as `label.tif` for
+reference but no segmentation head is involved.
+
+```bash
+export PYTHONPATH=".:$PWD/projects/universat:$PYTHONPATH"
+python projects/universat/tools/extract_embeddings.py \
+    projects/universat/configs/extract_embeddings_dior_universat-base.py \
+    --output-root work_dirs/universat_dior_embeddings \
+    --splits train val test
+```
